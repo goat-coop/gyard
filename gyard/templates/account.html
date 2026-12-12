@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}{{ user.handle }} · GSlicer{% endblock %}
+{% block content %}
+<section class="card">
+    <h1>{{ user.handle }}</h1>
+    <p class="muted">{{ user.email }}</p>
+    {% include "_error.html" %}
+    <ul class="stats">
+        <li><strong>{{ counts.scripts }}</strong> scripts</li>
+        <li><strong>{{ counts.devices }}</strong> saved printers</li>
+        <li><strong>{{ counts.secrets }}</strong> API keys</li>
+    </ul>
+    <p><a class="btn btn-accent" href="{{ url_for('account.pair') }}">Pair a device</a>
+       <a class="btn btn-secondary" href="/">Open the slicer</a></p>
+</section>
+
+<section class="card">
+    <h2>Signed-in browsers and devices</h2>
+    <p class="muted">Revoke anything you do not recognise. A revoked device must be paired again.</p>
+    <table class="tokens">
+        <thead><tr><th>Name</th><th>Kind</th><th>Last used</th><th></th></tr></thead>
+        <tbody>
+        {% for t in tokens %}
+        <tr>
+            <td>{{ t.label or "—" }}</td>
+            <td>{{ t.kind }}</td>
+            <td>{{ t.last_used_at.strftime("%Y-%m-%d %H:%M UTC") if t.last_used_at else "never" }}</td>
+            <td>
+            {% if t.id == current_id %}<span class="muted">this browser</span>
+            {% else %}
+            <form method="post" action="{{ url_for('account.revoke', token_id=t.id) }}" class="inline">
+                <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+                <button class="btn btn-danger" type="submit">Revoke</button>
+            </form>
+            {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</section>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}GSlicer{% endblock %}
+{% block content %}
+<section class="card hero">
+    <img class="hero-logo" src="/assets/goat.svg" alt="GSlicer goat logo">
+    <h1>GSlicer</h1>
+    <p>The browser slicer bundle is not installed on this server yet.</p>
+    <p class="muted">Build it in the gslicer repository with <code>./scripts/build-web.sh</code>,
+        then copy it here with <code>./scripts/sync-web.sh</code> or point
+        <code>GYARD_WEB_DIR</code> at <code>target/web</code>.</p>
+    <p><a class="btn btn-primary" href="{{ url_for('account.home') }}">Your account</a></p>
+</section>
+{% endblock %}

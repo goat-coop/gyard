@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Pair a device · GSlicer{% endblock %}
+{% block content %}
+<section class="card narrow">
+    <h1>Pair a device</h1>
+    <p class="muted">Enter the code your proxy or phone shows. It signs in to
+        <strong>{{ web_user.handle }}</strong> and can then use your scripts, devices and remote services.</p>
+    {% include "_error.html" %}
+    <form method="post" action="{{ url_for('account.pair') }}" class="stack">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <label>Code
+            <input name="code" value="{{ code or '' }}" placeholder="GOAT-0000" autocomplete="off"
+                   autocapitalize="characters" class="code" required {% if not code %}autofocus{% endif %}>
+        </label>
+        <label>Name for this device
+            <input name="label" value="{{ label or '' }}" placeholder="Shop Bench C6" maxlength="128"
+                   {% if code %}autofocus{% endif %}>
+        </label>
+        <button class="btn btn-accent" type="submit">Pair device</button>
+    </form>
+</section>
+{% endblock %}
