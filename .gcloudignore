@@ -1,0 +1,10 @@
+# Without this file gcloud falls back to .gitignore, which excludes the
+# slicer bundle in web/ that the image must contain.
+.git
+.gitignore
+.venv
+**/__pycache__
+.pytest_cache
+*.egg-info
+tests
+.env

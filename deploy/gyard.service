@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# systemd unit for running gyard on a Compute Engine VM (or any Linux host).
+# See docs/DEPLOY.md, "Compute Engine VM".
+[Unit]
+Description=gyard GSlicer webapp
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=gyard
+Group=gyard
+WorkingDirectory=/srv/gyard/app
+EnvironmentFile=/etc/gyard/gyard.env
+ExecStartPre=/srv/gyard/venv/bin/alembic upgrade head
+ExecStart=/srv/gyard/venv/bin/gunicorn --bind 127.0.0.1:8080 \
+    --workers 3 --threads 8 --worker-class gthread --timeout 180 \
+    --access-logfile - 'gyard:create_app()'
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
