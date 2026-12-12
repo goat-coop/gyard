@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+build/
+dist/
+.env
+# Slicer bundle copied from ../gslicer/target/web by scripts/sync-web.sh
+/web/*
+!/web/README.md

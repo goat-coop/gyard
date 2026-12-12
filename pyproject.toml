@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gyard"
+version = "0.1.0"
+description = "GSlicer webapp: hosts the browser slicer bundle and per-user goat storage"
+readme = "README.md"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE.md"]
+authors = [{ name = "Arc Riley" }]
+requires-python = ">=3.12"
+dependencies = [
+    "Flask>=3.1",
+    "SQLAlchemy>=2.0",
+    "psycopg[binary]>=3.2",
+    "alembic>=1.13",
+    "cryptography>=43",
+    "urllib3>=2.2",
+    "gunicorn>=23",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.urls]
+Source = "https://github.com/goat-coop/gyard"
+
+[tool.setuptools.packages.find]
+include = ["gyard*"]
+
+[tool.setuptools.package-data]
+gyard = ["templates/*.html", "static/*"]
+
+[tool.pytest.ini_options]
+addopts = "--doctest-modules"
+testpaths = ["gyard", "tests"]
