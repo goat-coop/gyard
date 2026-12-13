@@ -87,7 +87,7 @@ def load_config(environ: dict[str, str] | None = None) -> dict:
         "GYARD_VAULT_KEYS": vault_keys,
         "GYARD_WEB_DIR": Path(env.get("GYARD_WEB_DIR", "web")).resolve(),
         "GYARD_SOURCE_URL": env.get("GYARD_SOURCE_URL", DEFAULT_SOURCE_URL),
-        "GYARD_PUBLIC_URL": env.get("GYARD_PUBLIC_URL", "").rstrip("/"),
+        "GYARD_PUBLIC_URL": env.get("GYARD_PUBLIC_URL", "https://goat.coop").rstrip("/"),
         "GYARD_OPEN_REGISTRATION": env_flag(env.get("GYARD_OPEN_REGISTRATION"), True),
         "GYARD_SESSION_TTL_DAYS": int(env.get("GYARD_SESSION_TTL_DAYS", "30")),
         # Number of reverse proxies in front of gunicorn that append to

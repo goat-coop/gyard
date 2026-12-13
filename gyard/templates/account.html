@@ -15,6 +15,65 @@
 </section>
 
 <section class="card">
+    <h2>GPrint Units &amp; Stickers</h2>
+    <p class="muted">Scan a unit sticker to claim it, or share an invite link/QR with teammates.</p>
+    <p>
+        <form method="post" action="{{ url_for('units.provision_units') }}" class="inline">
+            <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+            <button class="btn btn-primary" type="submit">Provision 8-unit A4 sheet</button>
+        </form>
+        <a class="btn btn-secondary" href="{{ url_for('units.sticker_sheet') }}">Print unit stickers</a>
+    </p>
+    {% if units %}
+    <table class="tokens">
+        <thead><tr><th>Unit</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody>
+        {% for u in units %}
+        <tr>
+            <td>
+                <strong>{{ u.name }}</strong><br>
+                <code>{{ u.code }}</code>
+                {% if u.lan_ip %}<span class="muted">({{ u.lan_ip }})</span>{% endif %}
+            </td>
+            <td>{{ "Online" if u.online else "Offline" }} · {{ u.role }}</td>
+            <td>
+                <a class="btn btn-accent" href="{{ u.launch_url }}">Open in GSlicer</a>
+                <a class="btn btn-secondary" href="{{ url_for('units.sticker_sheet', codes=u.code) }}">Stickers</a>
+                {% if u.role == "owner" %}
+                <form method="post" action="{{ url_for('units.create_unit_invite', raw_code=u.code) }}" class="inline">
+                    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+                    <input name="label" placeholder="Printer / team label" style="min-height:40px;padding:6px 8px;width:150px">
+                    <button class="btn btn-secondary" type="submit">Create invite</button>
+                </form>
+                {% endif %}
+                {% if u.invites %}
+                <div style="margin-top:6px;">
+                    {% for inv in u.invites %}
+                    <div>
+                        <code>{{ inv.url }}</code>
+                        {% if inv.label %}<span class="muted">({{ inv.label }})</span>{% endif %}
+                        <a href="{{ url_for('units.sticker_sheet', codes=inv.code) }}">QR</a>
+                        {% if u.role == "owner" %}
+                        <form method="post" action="{{ url_for('units.revoke_invite', raw_code=inv.code) }}" class="inline">
+                            <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+                            <button class="btn btn-danger" type="submit" style="min-height:28px;padding:2px 8px;">Revoke</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="muted">No GPrint units claimed yet.</p>
+    {% endif %}
+</section>
+
+<section class="card">
     <h2>Signed-in browsers and devices</h2>
     <p class="muted">Revoke anything you do not recognise. A revoked device must be paired again.</p>
     <table class="tokens">

@@ -52,12 +52,14 @@ def create_app(config: dict | None = None) -> Flask:
     database.init_app(app)
     app.extensions["gyard.vault"] = make_vault(app.config["GYARD_VAULT_KEYS"])
 
-    from . import account, api, auth, bundle, remote
+    from . import account, api, auth, bundle, remote, tunnel, units
 
     app.register_blueprint(auth.bp)
     app.register_blueprint(api.bp)
     app.register_blueprint(remote.bp)
     app.register_blueprint(account.bp)
+    app.register_blueprint(units.bp)
+    app.register_blueprint(tunnel.bp)
     # Last: its catch-all route serves whatever the others do not claim.
     app.register_blueprint(bundle.bp)
 

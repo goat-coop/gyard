@@ -14,6 +14,11 @@ import secrets
 #: Prefix on every bearer token so secret scanners and humans can spot them.
 TOKEN_PREFIX = "gyard_"
 
+#: Base32 Crockford-like alphabet excluding 0, 1, L, O (32 characters, 5 bits each).
+INVITE_ALPHABET = "23456789ABCDEFGHIJKMNPQRSTUVWXYZ"
+INVITE_CODE_LEN = 16
+_INVITE_SET = frozenset(INVITE_ALPHABET)
+
 _USER_CODE_RE = re.compile(r"(?:GOAT)?[\s-]*(\d{4})")
 
 
@@ -68,3 +73,29 @@ def sha256_hex(data: str) -> str:
     'e3b0c44298fc'
     """
     return hashlib.sha256(data.encode("utf-8")).hexdigest()
+
+
+def new_invite_code() -> str:
+    """Generate a 16-character unit/invite code (80 bits of entropy).
+
+    >>> c = new_invite_code()
+    >>> len(c), all(ch in INVITE_ALPHABET for ch in c)
+    (16, True)
+    """
+    return "".join(secrets.choice(INVITE_ALPHABET) for _ in range(INVITE_CODE_LEN))
+
+
+def normalize_invite_code(text: str) -> str | None:
+    """Normalize a case-insensitive 16-character unit/invite code.
+
+    >>> normalize_invite_code(" inyd-vw7k-pmrg-a46z ")
+    'INYDVW7KPMRGA46Z'
+    >>> normalize_invite_code("00001111LLLLOOOO") is None
+    True
+    >>> normalize_invite_code("SHORT") is None
+    True
+    """
+    cleaned = text.strip().replace("-", "").replace(" ", "").upper()
+    if len(cleaned) != INVITE_CODE_LEN or not all(ch in _INVITE_SET for ch in cleaned):
+        return None
+    return cleaned

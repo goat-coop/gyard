@@ -31,7 +31,7 @@ from sqlalchemy import func, select
 
 from . import db as database
 from .auth import authenticate, claim_pairing, issue_token, live_tokens, register_user, revoke_token
-from .models import AuthToken, Device, Script, Secret, User, as_utc, utcnow
+from .models import AuthToken, Device, GPrintUnit, Script, Secret, UnitInvite, UnitMember, User, as_utc, utcnow
 from .tokens import normalize_user_code
 from .util import ApiError
 
@@ -164,11 +164,54 @@ def logout():
 @bp.get("/account/")
 @login_required
 def home():
+    from .tunnel import hub
+    from .units import _gslicer_launch_url, _sticker_urls
+
     db = database.session()
     user = g.web_user
 
     def count(model):
         return db.execute(select(func.count()).select_from(model).where(model.user_id == user.id)).scalar_one()
+
+    unit_rows = db.execute(
+        select(GPrintUnit, UnitMember)
+        .join(UnitMember, UnitMember.unit_code == GPrintUnit.code)
+        .where(UnitMember.user_id == user.id)
+        .order_by(GPrintUnit.created_at.desc())
+    ).all()
+    units = []
+    unit_codes = [u.code for u, _ in unit_rows]
+    invites_by_unit: dict[str, list[dict]] = {c: [] for c in unit_codes}
+    if unit_codes:
+        inv_rows = db.execute(
+            select(UnitInvite)
+            .where(UnitInvite.unit_code.in_(unit_codes), UnitInvite.revoked_at.is_(None))
+            .order_by(UnitInvite.created_at.desc())
+        ).scalars()
+        for inv in inv_rows:
+            _, display_url = _sticker_urls(inv.code)
+            invites_by_unit[inv.unit_code].append(
+                {
+                    "code": inv.code,
+                    "label": inv.label,
+                    "uses": inv.uses,
+                    "max_uses": inv.max_uses,
+                    "url": display_url,
+                }
+            )
+
+    for u, m in unit_rows:
+        units.append(
+            {
+                "code": u.code,
+                "name": u.name,
+                "role": m.role,
+                "online": hub.is_online(u.code),
+                "lan_ip": u.lan_ip,
+                "launch_url": _gslicer_launch_url(u.code),
+                "invites": invites_by_unit.get(u.code, []),
+            }
+        )
 
     return render_template(
         "account.html",
@@ -176,6 +219,7 @@ def home():
         tokens=live_tokens(db, user),
         current_id=g.web_token.id,
         counts={"scripts": count(Script), "devices": count(Device), "secrets": count(Secret)},
+        units=units,
         message=session.pop("flash", None),
     )
 

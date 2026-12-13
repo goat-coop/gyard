@@ -195,3 +195,53 @@ class RemoteService(Base):
     #: Prefix before the secret, such as ``Bearer``. Empty sends the bare secret.
     auth_scheme: Mapped[str] = mapped_column(String(32), default="Bearer")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class GPrintUnit(Base):
+    """A physical GPrint bridge unit identified by its 16-char QR sticker code."""
+
+    __tablename__ = "gprint_units"
+
+    code: Mapped[str] = mapped_column(String(16), primary_key=True)
+    secret_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    name: Mapped[str] = mapped_column(String(128))
+    lan_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class UnitMember(Base):
+    """User access membership (owner or member) for a GPrint unit."""
+
+    __tablename__ = "unit_members"
+
+    unit_code: Mapped[str] = mapped_column(
+        ForeignKey("gprint_units.code", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    role: Mapped[str] = mapped_column(String(16))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class UnitInvite(Base):
+    """A shareable invite code (QR sticker, Slack, or email link) for a GPrint unit."""
+
+    __tablename__ = "unit_invites"
+
+    code: Mapped[str] = mapped_column(String(16), primary_key=True)
+    unit_code: Mapped[str] = mapped_column(
+        ForeignKey("gprint_units.code", ondelete="CASCADE"), index=True
+    )
+    created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    label: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    max_uses: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    uses: Mapped[int] = mapped_column(Integer, default=0)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

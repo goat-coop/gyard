@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>GPrint A4 Sticker Sheet (8 × A7)</title>
+    <style>
+        @page { size: A4 portrait; margin: 0; }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            background: #e9eef5;
+            color: #111;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        .no-print {
+            max-width: 210mm;
+            margin: 12px auto;
+            padding: 12px 16px;
+            background: #161d28;
+            color: #e6edf7;
+            border-radius: 8px;
+            font-size: 13px;
+        }
+        .no-print h1 { margin: 0 0 8px; font-size: 16px; }
+        .no-print table { width: 100%; border-collapse: collapse; margin-top: 8px; font-family: ui-monospace, monospace; font-size: 12px; }
+        .no-print th, .no-print td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #2a364a; }
+        .no-print .actions { display: flex; gap: 10px; align-items: center; margin-bottom: 6px; }
+        .no-print button, .no-print a {
+            display: inline-block; padding: 6px 12px; border-radius: 6px; border: 1px solid #3c4d69;
+            background: #3b82f6; color: #fff; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
+        }
+        .no-print a { background: #1b2432; }
+        .sheet {
+            width: 210mm;
+            height: 297mm;
+            margin: 10px auto 24px;
+            background: #fff;
+            display: grid;
+            grid-template-columns: repeat(2, 105mm);
+            grid-template-rows: repeat(4, 74.25mm);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+        }
+        .a7-card {
+            width: 105mm;
+            height: 74.25mm;
+            padding: 2.5mm;
+            border: 0.2mm dashed #bbb;
+            display: grid;
+            grid-template-columns: 51mm 46mm;
+            gap: 2.5mm;
+            align-content: space-between;
+            overflow: hidden;
+        }
+        .left-col {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            height: 69mm;
+        }
+        .row-tiny, .row-med {
+            display: flex;
+            gap: 2mm;
+            justify-content: space-between;
+        }
+        .sticker {
+            border: 0.2mm solid #d8dee6;
+            border-radius: 1.5mm;
+            padding: 1.2mm;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            background: #fff;
+        }
+        /* Tiny sticker fits a USB-A-width (~14mm) x ~28mm GPrint case */
+        .sticker-tiny { width: 15mm; height: 28mm; padding: 1mm; }
+        .sticker-tiny .qr-small { width: 12mm; height: 12mm; display: block; }
+        .sticker-tiny .url {
+            margin-top: 1mm;
+            font-family: ui-monospace, monospace;
+            font-size: 4.3pt;
+            line-height: 1.15;
+            word-break: break-all;
+            color: #111;
+        }
+        .sticker-med { width: 24.5mm; height: 37mm; }
+        .sticker-med .qr-med { width: 20mm; height: 20mm; display: block; }
+        .sticker-med .url {
+            margin-top: 1.2mm;
+            font-family: ui-monospace, monospace;
+            font-size: 5.5pt;
+            line-height: 1.15;
+            word-break: break-all;
+            color: #111;
+        }
+        .sticker-large { width: 46mm; height: 69mm; padding: 2.5mm; justify-content: space-between; }
+        .sticker-large .brand { font-size: 8pt; font-weight: 700; letter-spacing: 0.04em; }
+        .sticker-large .qr-large { width: 38mm; height: 38mm; display: block; }
+        .sticker-large .url {
+            font-family: ui-monospace, monospace;
+            font-size: 7pt;
+            line-height: 1.2;
+            word-break: break-all;
+            color: #111;
+        }
+        .sticker-large .hint { font-size: 6pt; color: #555; }
+        @media print {
+            body { background: #fff; }
+            .no-print { display: none; }
+            .sheet { margin: 0; box-shadow: none; }
+        }
+    </style>
+</head>
+<body>
+    <div class="no-print">
+        <h1>GPrint A4 Sticker Sheet (8 × A7 packs)</h1>
+        <div class="actions">
+            <button type="button" onclick="window.print()">Print A4 (100% scale, no margins)</button>
+            <a href="{{ url_for('account.home') }}">Back to account</a>
+        </div>
+        {% if provisioned %}
+        <p>Save these one-time unit secrets now for flashing your prototypes — they are not shown again:</p>
+        <table>
+            <thead><tr><th>Unit code</th><th>Bridge secret</th></tr></thead>
+            <tbody>
+            {% for item in provisioned %}
+                <tr><td>{{ item.code }}</td><td>{{ item.secret }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+    </div>
+
+    <main class="sheet">
+        {% for card in cards %}
+        <section class="a7-card" data-unit-code="{{ card.code }}">
+            <div class="left-col">
+                <div class="row-tiny">
+                    {% for _ in range(2) %}
+                    <div class="sticker sticker-tiny">
+                        {{ card.svg_small | safe }}
+                        <div class="url">{{ card.display_url }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="row-med">
+                    {% for _ in range(2) %}
+                    <div class="sticker sticker-med">
+                        {{ card.svg_med | safe }}
+                        <div class="url">{{ card.display_url }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="sticker sticker-large">
+                <div class="brand">GOAT.COOP · GSLICER</div>
+                {{ card.svg_large | safe }}
+                <div class="url">{{ card.display_url }}</div>
+                <div class="hint">Scan to connect &amp; print</div>
+            </div>
+        </section>
+        {% endfor %}
+        {% if not cards %}
+        <p style="padding: 10mm;">No units selected. Provision 8 units or claim a unit first.</p>
+        {% endif %}
+    </main>
+</body>
+</html>

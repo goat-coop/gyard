@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · GSlicer{% endblock %}
+{% block content %}
+<section class="card narrow">
+    <h1>{{ title }}</h1>
+    <p>{{ message }}</p>
+    {% if code %}<p class="muted">Code: <code>{{ code }}</code></p>{% endif %}
+    <p><a class="btn btn-primary" href="{{ url_for('account.home') }}">Back to account</a>
+       <a class="btn btn-secondary" href="/">Open GSlicer</a></p>
+</section>
+{% endblock %}
