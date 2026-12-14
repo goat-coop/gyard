@@ -20,6 +20,9 @@ DEFAULT_DATABASE_URL = "postgresql+psycopg:///gyard"
 #: Where AGPL section 13 users are sent to get the source of this server.
 DEFAULT_SOURCE_URL = "https://github.com/goat-coop/gyard"
 
+#: Default path to Hack-Regular.ttf used when rendering A4 PDF sticker sheets.
+DEFAULT_HACK_FONT_PATH = "/usr/share/fonts/hack/Hack-Regular.ttf"
+
 
 def normalize_database_url(url: str) -> str:
     """Point plain ``postgres://`` and ``postgresql://`` URLs at psycopg 3.
@@ -88,6 +91,7 @@ def load_config(environ: dict[str, str] | None = None) -> dict:
         "GYARD_WEB_DIR": Path(env.get("GYARD_WEB_DIR", "web")).resolve(),
         "GYARD_SOURCE_URL": env.get("GYARD_SOURCE_URL", DEFAULT_SOURCE_URL),
         "GYARD_PUBLIC_URL": env.get("GYARD_PUBLIC_URL", "https://goat.coop").rstrip("/"),
+        "GYARD_HACK_FONT_PATH": env.get("GYARD_HACK_FONT_PATH", DEFAULT_HACK_FONT_PATH),
         "GYARD_OPEN_REGISTRATION": env_flag(env.get("GYARD_OPEN_REGISTRATION"), True),
         "GYARD_SESSION_TTL_DAYS": int(env.get("GYARD_SESSION_TTL_DAYS", "30")),
         # Number of reverse proxies in front of gunicorn that append to

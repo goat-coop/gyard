@@ -4,9 +4,18 @@ import re
 import struct
 from datetime import timedelta
 
+import pytest
+
 from conftest import bearer, register
 from gyard.models import GPrintUnit, UnitInvite, utcnow
-from gyard.qr import SIZE, encode_v2_m_alphanumeric, qr_svg
+from gyard.qr import (
+    SIZE,
+    _MASK_FNS,
+    _build_base_matrix,
+    _rs_remainder,
+    encode_v2_m_bytes,
+    qr_svg,
+)
 from gyard.tokens import INVITE_ALPHABET, hash_token, new_invite_code, normalize_invite_code
 from gyard.tunnel import TunnelHub
 
@@ -25,32 +34,73 @@ def _web_login(client, login, password="correct horse battery", next_="/account/
 
 
 def test_invite_code_alphabet_and_normalization():
-    for forbidden in ("0", "1", "L", "O"):
-        assert forbidden not in INVITE_ALPHABET
-    assert len(INVITE_ALPHABET) == 32
+    assert len(INVITE_ALPHABET) == 64
+    assert "-" in INVITE_ALPHABET and "_" in INVITE_ALPHABET
 
     for _ in range(20):
         code = new_invite_code()
-        assert len(code) == 16
+        assert len(code) == 6
         assert all(ch in INVITE_ALPHABET for ch in code)
-        assert normalize_invite_code(code.lower()) == code
+        assert normalize_invite_code(code) == code
 
-    assert normalize_invite_code(" inyd-vw7k pmrg a46z ") == "INYDVW7KPMRGA46Z"
-    assert normalize_invite_code("01LO" * 4) is None
+    assert normalize_invite_code(" ApZ3E0 ") == "ApZ3E0"
+    assert normalize_invite_code("a_9-Z0") == "a_9-Z0"
+    assert normalize_invite_code("apz3e0") != "ApZ3E0"
     assert normalize_invite_code("SHORT") is None
+    assert normalize_invite_code("ApZ 3E0") is None
+    assert normalize_invite_code("ApZ3E+") is None
+    assert normalize_invite_code("1234567") is None
 
 
-def test_qr_v2_m_alphanumeric_and_svg():
-    url = "HTTPS://GOAT.COOP/I/23456789ABCDEFGH"
-    m = encode_v2_m_alphanumeric(url)
+def test_qr_v2_m_bytes_and_svg():
+    url = "https://goat.coop/i/ApZ3E0"
+    m = encode_v2_m_bytes(url)
     assert len(m) == SIZE == 25
     assert all(len(row) == 25 for row in m)
-    # Dark module (row 17, col 8) and top-left finder center (3, 3) and alignment center (18, 18).
+    # Dark module (row 17, col 8), top-left finder center (3, 3), alignment center (18, 18).
     assert m[17][8] is True
     assert m[3][3] is True
     assert m[18][18] is True
     # Separator around top-left finder is white.
     assert all(m[7][c] is False for c in range(8))
+
+    # Decode format bits from row 8 cols 0..4 to recover mask_id and verify bitstream + RS ECC.
+    fmt_top5 = 0
+    for col in range(5):
+        fmt_top5 = (fmt_top5 << 1) | (1 if m[8][col] else 0)
+    mask_id = (fmt_top5 ^ 0b10101) & 0b111
+    mask_fn = _MASK_FNS[mask_id]
+
+    _, fn = _build_base_matrix()
+    bits: list[int] = []
+    col = SIZE - 1
+    upward = True
+    while col > 0:
+        if col == 6:
+            col -= 1
+        rows = range(SIZE - 1, -1, -1) if upward else range(SIZE)
+        for r in rows:
+            for c in (col, col - 1):
+                if not fn[r][c]:
+                    bits.append(1 if (m[r][c] ^ mask_fn(r, c)) else 0)
+        upward = not upward
+        col -= 2
+
+    codewords = [
+        int("".join(str(b) for b in bits[i:i + 8]), 2)
+        for i in range(0, 44 * 8, 8)
+    ]
+    assert _rs_remainder(codewords[:28]) == codewords[28:]
+
+    bitstr = "".join(str(b) for b in bits)
+    assert bitstr[:4] == "0100"  # Byte mode
+    byte_len = int(bitstr[4:12], 2)
+    assert byte_len == len(url.encode("utf-8")) == 26
+    decoded = bytes(int(bitstr[12 + i * 8:20 + i * 8], 2) for i in range(byte_len))
+    assert decoded == url.encode("utf-8")
+
+    with pytest.raises(ValueError):
+        encode_v2_m_bytes("https://goat.coop/i/ApZ3E0X")
 
     svg = qr_svg(url, quiet=4, css_class="qr qr-large")
     assert 'viewBox="0 0 33 33"' in svg
@@ -64,20 +114,21 @@ def test_redeem_unit_claim_and_invite_flows(app, client):
     register(client, "ada")
     register(client, "bob")
 
-    unit_code = "23456789ABCDEFGH"
+    unit_code = "ApZ3E0"
     with app.app_context():
         db = database.session()
         db.add(GPrintUnit(code=unit_code, secret_hash=hash_token("unit-secret"), name="Shop Box"))
         db.commit()
 
-    # Unauthenticated scan redirects through registration (preserving uppercase code).
-    anon = client.get(f"/i/{unit_code.lower()}")
+    # Unauthenticated scan redirects through registration (preserving exact base64url case).
+    anon = client.get(f"/i/{unit_code}")
     assert anon.status_code == 302
-    assert anon.headers["Location"].endswith(f"/account/register?next=/I/{unit_code}")
+    assert anon.headers["Location"].endswith(f"/account/register?next=/i/{unit_code}")
 
-    # Ada signs in and claims the unclaimed unit.
+    # Ada signs in and claims the unclaimed unit; wrong case does not match.
     _web_login(client, "ada")
-    claim = client.get(f"/I/{unit_code}")
+    assert client.get(f"/i/{unit_code.lower()}").status_code == 404
+    claim = client.get(f"/i/{unit_code}")
     assert claim.status_code == 302
     assert f"ws/client/{unit_code}" in claim.headers["Location"]
 
@@ -99,22 +150,22 @@ def test_redeem_unit_claim_and_invite_flows(app, client):
     assert inv_resp.status_code == 201
     inv = inv_resp.get_json()
     assert inv["unit_code"] == unit_code
-    assert inv["url"].endswith(f"/i/{inv['code'].lower()}")
+    assert inv["url"].endswith(f"/i/{inv['code']}")
 
-    joined = client.get(f"/i/{inv['code'].lower()}")
+    joined = client.get(f"/i/{inv['code']}")
     assert joined.status_code == 302
     assert f"ws/client/{unit_code}" in joined.headers["Location"]
 
     # A third user hits max_uses=1 -> 410 Gone.
     register(client, "carol")
     _web_login(client, "carol")
-    exhausted = client.get(f"/I/{inv['code']}")
+    exhausted = client.get(f"/i/{inv['code']}")
     assert exhausted.status_code == 410
     assert b"maximum" in exhausted.data
 
     # Expired and revoked invites also return 410.
-    exp_code = "3456789ABCDEFGHJ"
-    rev_code = "456789ABCDEFGHJK"
+    exp_code = "b_9-Xy"
+    rev_code = "cD2eF4"
     with app.app_context():
         db = database.session()
         owner_id = db.get(GPrintUnit, unit_code).owner_id
@@ -135,9 +186,9 @@ def test_redeem_unit_claim_and_invite_flows(app, client):
             )
         )
         db.commit()
-    assert client.get(f"/I/{exp_code}").status_code == 410
-    assert client.get(f"/I/{rev_code}").status_code == 410
-    assert client.get("/I/NOTVALID").status_code == 404
+    assert client.get(f"/i/{exp_code}").status_code == 410
+    assert client.get(f"/i/{rev_code}").status_code == 410
+    assert client.get("/i/NOTVALID").status_code == 404
 
 
 def test_provision_8_units_and_render_a4_sticker_sheet(client):
@@ -151,13 +202,30 @@ def test_provision_8_units_and_render_a4_sticker_sheet(client):
     assert sheet.status_code == 200
     html = sheet.data.decode("utf-8")
 
-    cards = re.findall(r'data-unit-code="([A-Z0-9]{16})"', html)
+    cards = re.findall(r'data-unit-code="([A-Za-z0-9_-]{6})"', html)
     assert len(cards) == 8
-    assert html.count('class="qr qr-small"') == 16  # 2 tiny case stickers per A7 card
-    assert html.count('class="qr qr-med"') == 16    # 2 medium stickers per A7 card
-    assert html.count('class="qr qr-large"') == 8   # 1 large sticker per A7 card
-    assert f"https://goat.coop/i/{cards[0].lower()}" in html
+    assert html.count('class="qr qr-case"') == 16  # 2 case stickers per A7 card
+    assert html.count('class="qr qr-med"') == 8    # 1 medium sticker per A7 card
+    assert html.count('class="qr qr-large"') == 8  # 1 large sticker per A7 card
+    assert f"https://goat.coop/i/{cards[0]}" in html
     assert "gyard_" in html  # one-time device bridge secrets shown once
+
+    codes_q = ",".join(cards)
+    pdf_resp = client.get(f"/account/stickers.pdf?codes={codes_q}")
+    assert pdf_resp.status_code == 200
+    assert pdf_resp.mimetype == "application/pdf"
+    assert pdf_resp.data.startswith(b"%PDF-1.4")
+    assert pdf_resp.data.rstrip().endswith(b"%%EOF")
+    assert b"/Hack-Regular" in pdf_resp.data
+    assert b"/FontFile2" in pdf_resp.data
+
+    cut_resp = client.get(f"/account/stickers-cut.svg?codes={codes_q}")
+    assert cut_resp.status_code == 200
+    assert cut_resp.mimetype == "image/svg+xml"
+    cut_svg = cut_resp.data.decode("utf-8")
+    assert 'viewBox="0 0 210 297"' in cut_svg
+    assert cut_svg.count("<rect ") == 33
+    assert cut_svg.count("<line ") == 4
 
 
 class _FakeConn:
@@ -176,7 +244,7 @@ class _FakeConn:
 
 def test_tunnel_hub_multiplexing_and_cleanup():
     hub = TunnelHub()
-    code = "23456789ABCDEFGH"
+    code = "ApZ3E0"
     bridge = _FakeConn()
     c1 = _FakeConn()
     c2 = _FakeConn()

@@ -9,6 +9,7 @@ from urllib.parse import quote
 
 from flask import (
     Blueprint,
+    Response,
     abort,
     current_app,
     g,
@@ -25,7 +26,8 @@ from . import db as database
 from .account import login_required, web_user
 from .auth import require_auth
 from .models import GPrintUnit, UnitInvite, UnitMember, as_utc, utcnow
-from .qr import MAX_ALNUM_CHARS, qr_svg
+from .qr import MAX_BYTE_LEN, qr_svg
+from .sticker_pdf import render_silhouette_cut_svg, render_sticker_sheet_pdf, split_sticker_url
 from .tokens import hash_token, new_invite_code, new_token, normalize_invite_code
 from .tunnel import hub
 from .util import fail, iso, json_body, optional_str
@@ -55,14 +57,12 @@ def _gslicer_launch_url(unit_code: str) -> str:
 
 
 def _sticker_urls(code: str) -> tuple[str, str]:
-    """Return ``(qr_uppercase_url, display_lowercase_url)`` fitting V2-M QR."""
-    base = _public_base()
-    qr_candidate = f"{base.upper()}/I/{code}"
-    if len(qr_candidate) > MAX_ALNUM_CHARS or any(ch.islower() for ch in qr_candidate):
-        base = DEFAULT_STICKER_HOST
-        qr_candidate = f"{base.upper()}/I/{code}"
-    display_url = f"{base.lower()}/i/{code.lower()}"
-    return qr_candidate, display_url
+    """Return ``(qr_url, display_url)`` fitting V2-M byte-mode QR (<= 26 bytes)."""
+    base = _public_base().lower()
+    url = f"{base}/i/{code}"
+    if len(url.encode("utf-8")) > MAX_BYTE_LEN:
+        url = f"{DEFAULT_STICKER_HOST}/i/{code}"
+    return url, url
 
 
 def _require_csrf() -> None:
@@ -95,7 +95,7 @@ def redeem_code(raw_code: str):
 
     user = web_user()
     if user is None:
-        return redirect(url_for("account.register", next=f"/I/{code}"))
+        return redirect(url_for("account.register", next=f"/i/{code}"))
 
     db = database.session()
     unit = db.get(GPrintUnit, code)
@@ -167,7 +167,7 @@ def provision_units():
         while db.get(GPrintUnit, code) is not None or db.get(UnitInvite, code) is not None:
             code = new_invite_code()
         secret = new_token()
-        db.add(GPrintUnit(code=code, secret_hash=hash_token(secret), name=f"GPrint {code[:4]}"))
+        db.add(GPrintUnit(code=code, secret_hash=hash_token(secret), name=f"GPrint {code}"))
         provisioned.append({"code": code, "secret": secret})
         codes.append(code)
     db.commit()
@@ -231,12 +231,8 @@ def revoke_invite(raw_code: str):
     return redirect(url_for("account.home"))
 
 
-@bp.get("/account/stickers")
-@login_required
-def sticker_sheet():
-    """Render a print-ready A4 sheet of 8 A7 sticker packs (2 tiny + 2 med + 1 large each)."""
-    db = database.session()
-    raw_codes = [c for c in (request.args.get("codes") or "").split(",") if c.strip()]
+def _resolve_sheet_codes(db, user_id, raw_codes_arg: str | None) -> list[str]:
+    raw_codes = [c for c in (raw_codes_arg or "").split(",") if c.strip()]
     codes: list[str] = []
     for raw in raw_codes:
         norm = normalize_invite_code(raw)
@@ -246,30 +242,78 @@ def sticker_sheet():
     if not codes:
         owned = db.execute(
             select(GPrintUnit)
-            .where(GPrintUnit.owner_id == g.web_user.id)
+            .where(GPrintUnit.owner_id == user_id)
             .order_by(GPrintUnit.created_at.desc())
             .limit(8)
         ).scalars()
         codes = [u.code for u in owned]
 
+    return codes[:8]
+
+
+@bp.get("/account/stickers")
+@login_required
+def sticker_sheet():
+    """Render a print-ready A4 sheet of 8 A7 sticker packs (2 case + 1 med + 1 large each)."""
+    db = database.session()
+    codes = _resolve_sheet_codes(db, g.web_user.id, request.args.get("codes"))
+
     cards = []
-    for code in codes[:8]:
+    for code in codes:
         qr_url, display_url = _sticker_urls(code)
+        scheme, host_path, _ = split_sticker_url(display_url)
         cards.append(
             {
                 "code": code,
-                "code_lower": code.lower(),
                 "qr_url": qr_url,
                 "display_url": display_url,
-                "short_url": display_url.removeprefix("https://").removeprefix("http://"),
-                "svg_small": qr_svg(qr_url, quiet=2, css_class="qr qr-small"),
-                "svg_med": qr_svg(qr_url, quiet=3, css_class="qr qr-med"),
+                "url_scheme": scheme,
+                "url_host_path": host_path,
+                "svg_case": qr_svg(qr_url, quiet=4, css_class="qr qr-case"),
+                "svg_med": qr_svg(qr_url, quiet=4, css_class="qr qr-med"),
                 "svg_large": qr_svg(qr_url, quiet=4, css_class="qr qr-large"),
             }
         )
 
     provisioned = session.pop("provisioned_units", None)
-    return render_template("stickers.html", cards=cards, provisioned=provisioned)
+    return render_template(
+        "stickers.html",
+        cards=cards,
+        provisioned=provisioned,
+        codes_param=",".join(codes),
+    )
+
+
+@bp.get("/account/stickers.pdf")
+@login_required
+def sticker_sheet_pdf():
+    """Render an A4 PDF sticker sheet (8 x A7 packs, Hack font, goat.svg, no cut boxes)."""
+    db = database.session()
+    codes = _resolve_sheet_codes(db, g.web_user.id, request.args.get("codes"))
+    urls = [_sticker_urls(code)[0] for code in codes]
+    pdf_bytes = render_sticker_sheet_pdf(
+        urls,
+        font_path=current_app.config["GYARD_HACK_FONT_PATH"],
+    )
+    return Response(
+        pdf_bytes,
+        mimetype="application/pdf",
+        headers={"Content-Disposition": 'inline; filename="gprint-stickers-a4.pdf"'},
+    )
+
+
+@bp.get("/account/stickers-cut.svg")
+@login_required
+def sticker_cut_svg():
+    """Download the matching 210 x 297 mm Silhouette Studio cut-line SVG."""
+    db = database.session()
+    codes = _resolve_sheet_codes(db, g.web_user.id, request.args.get("codes"))
+    svg = render_silhouette_cut_svg(len(codes) or 8)
+    return Response(
+        svg,
+        mimetype="image/svg+xml",
+        headers={"Content-Disposition": 'attachment; filename="gprint-stickers-silhouette-cut.svg"'},
+    )
 
 
 # --- JSON API -----------------------------------------------------------------

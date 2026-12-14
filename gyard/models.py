@@ -198,7 +198,7 @@ class RemoteService(Base):
 
 
 class GPrintUnit(Base):
-    """A physical GPrint bridge unit identified by its 16-char QR sticker code."""
+    """A physical GPrint bridge unit identified by its 6-char base64url QR sticker code."""
 
     __tablename__ = "gprint_units"
 

@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Pure-Python ISO/IEC 18004 Version 2 (25x25), Error Correction M, Alphanumeric QR encoder.
+"""Pure-Python ISO/IEC 18004 Version 2 (25x25), Error Correction M QR encoder.
 
-Targets short uppercase URLs such as ``HTTPS://GOAT.COOP/I/INYDVW7KPLRGA46Z``
-(36 chars, well within the 38-char Version 2-M alphanumeric capacity) so unit
-stickers stay tiny and crisp on a GPrint case.
+Supports both Byte mode (max 26 bytes, e.g. ``https://goat.coop/i/ApZ3E0``)
+and legacy Alphanumeric mode (max 38 chars) so unit stickers stay tiny and crisp
+on a GPrint case.
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ SIZE = 4 * VERSION + 17  # 25x25
 DATA_CODEWORDS = 28
 ECC_CODEWORDS = 16
 MAX_ALNUM_CHARS = 38
+MAX_BYTE_LEN = 26
 
 
 def _init_gf256() -> tuple[list[int], list[int]]:
@@ -67,6 +68,28 @@ def _rs_remainder(data: list[int]) -> list[int]:
     return buf[len(data):]
 
 
+def _finalize_data_bits(bits: list[int]) -> list[int]:
+    capacity_bits = DATA_CODEWORDS * 8
+    term = min(4, capacity_bits - len(bits))
+    bits.extend([0] * term)
+    while len(bits) % 8 != 0:
+        bits.append(0)
+
+    out = []
+    for pos in range(0, len(bits), 8):
+        byte = 0
+        for bit in bits[pos:pos + 8]:
+            byte = (byte << 1) | bit
+        out.append(byte)
+
+    pad = (0xEC, 0x11)
+    pad_idx = 0
+    while len(out) < DATA_CODEWORDS:
+        out.append(pad[pad_idx & 1])
+        pad_idx += 1
+    return out
+
+
 def _encode_alnum_data(text: str) -> list[int]:
     if len(text) > MAX_ALNUM_CHARS:
         raise ValueError(f"QR V2-M alphanumeric supports at most {MAX_ALNUM_CHARS} chars, got {len(text)}")
@@ -93,25 +116,24 @@ def _encode_alnum_data(text: str) -> list[int]:
             raise ValueError(f"Unsupported QR alphanumeric character in {text!r}")
         push(a, 6)
 
-    capacity_bits = DATA_CODEWORDS * 8
-    term = min(4, capacity_bits - len(bits))
-    bits.extend([0] * term)
-    while len(bits) % 8 != 0:
-        bits.append(0)
+    return _finalize_data_bits(bits)
 
-    out = []
-    for pos in range(0, len(bits), 8):
-        byte = 0
-        for bit in bits[pos:pos + 8]:
-            byte = (byte << 1) | bit
-        out.append(byte)
 
-    pad = (0xEC, 0x11)
-    pad_idx = 0
-    while len(out) < DATA_CODEWORDS:
-        out.append(pad[pad_idx & 1])
-        pad_idx += 1
-    return out
+def _encode_byte_data(payload: bytes) -> list[int]:
+    if len(payload) > MAX_BYTE_LEN:
+        raise ValueError(f"QR V2-M byte mode supports at most {MAX_BYTE_LEN} bytes, got {len(payload)}")
+    bits: list[int] = []
+
+    def push(val: int, width: int) -> None:
+        for shift in range(width - 1, -1, -1):
+            bits.append((val >> shift) & 1)
+
+    push(0b0100, 4)  # Byte mode
+    push(len(payload), 8)  # 8-bit character count for Versions 1..9
+    for b in payload:
+        push(b, 8)
+
+    return _finalize_data_bits(bits)
 
 
 def _format_bits_m(mask: int) -> int:
@@ -256,14 +278,7 @@ def _write_format(grid: list[list[bool]], mask: int) -> None:
         grid[8][SIZE - 8 + i] = bit(7 - i)
 
 
-def encode_v2_m_alphanumeric(text: str) -> list[list[bool]]:
-    """Encode an alphanumeric string into a 25x25 Version 2-M QR boolean matrix.
-
-    >>> m = encode_v2_m_alphanumeric("HTTPS://GOAT.COOP/I/INYDVW7KPMRGA46Z")
-    >>> len(m), len(m[0]), m[17][8], m[0][0], m[18][18]
-    (25, 25, True, True, True)
-    """
-    data = _encode_alnum_data(text)
+def _matrix_from_data(data: list[int]) -> list[list[bool]]:
     codewords = data + _rs_remainder(data)
     bits = [(byte >> shift) & 1 for byte in codewords for shift in range(7, -1, -1)]
 
@@ -306,14 +321,35 @@ def encode_v2_m_alphanumeric(text: str) -> list[list[bool]]:
     return best_grid
 
 
-def qr_svg(text: str, *, quiet: int = 4, css_class: str = "qr") -> str:
-    """Render a Version 2-M alphanumeric QR code as a crisp inline SVG.
+def encode_v2_m_bytes(text: str | bytes) -> list[list[bool]]:
+    """Encode a UTF-8 string or bytes (up to 26 bytes) into a 25x25 Version 2-M QR matrix.
 
-    >>> svg = qr_svg("HTTPS://GOAT.COOP/I/INYDVW7KPMRGA46Z")
+    >>> m = encode_v2_m_bytes("https://goat.coop/i/ApZ3E0")
+    >>> len(m), len(m[0]), m[17][8], m[0][0], m[18][18]
+    (25, 25, True, True, True)
+    """
+    payload = text.encode("utf-8") if isinstance(text, str) else text
+    return _matrix_from_data(_encode_byte_data(payload))
+
+
+def encode_v2_m_alphanumeric(text: str) -> list[list[bool]]:
+    """Encode an alphanumeric string into a 25x25 Version 2-M QR boolean matrix.
+
+    >>> m = encode_v2_m_alphanumeric("HTTPS://GOAT.COOP/I/INYDVW7KPMRGA46Z")
+    >>> len(m), len(m[0]), m[17][8], m[0][0], m[18][18]
+    (25, 25, True, True, True)
+    """
+    return _matrix_from_data(_encode_alnum_data(text))
+
+
+def qr_svg(text: str, *, quiet: int = 4, css_class: str = "qr") -> str:
+    """Render a Version 2-M byte-mode QR code as a crisp inline SVG.
+
+    >>> svg = qr_svg("https://goat.coop/i/ApZ3E0")
     >>> svg.startswith('<svg ') and 'viewBox="0 0 33 33"' in svg and '<path d="' in svg
     True
     """
-    matrix = encode_v2_m_alphanumeric(text)
+    matrix = encode_v2_m_bytes(text)
     total = SIZE + 2 * quiet
     cmds = []
     for r, row in enumerate(matrix):

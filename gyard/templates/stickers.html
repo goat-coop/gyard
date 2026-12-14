@@ -10,7 +10,7 @@
             margin: 0;
             background: #e9eef5;
             color: #111;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-family: "Hack", ui-monospace, monospace;
         }
         .no-print {
             max-width: 210mm;
@@ -19,17 +19,18 @@
             background: #161d28;
             color: #e6edf7;
             border-radius: 8px;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             font-size: 13px;
         }
         .no-print h1 { margin: 0 0 8px; font-size: 16px; }
-        .no-print table { width: 100%; border-collapse: collapse; margin-top: 8px; font-family: ui-monospace, monospace; font-size: 12px; }
+        .no-print table { width: 100%; border-collapse: collapse; margin-top: 8px; font-family: "Hack", ui-monospace, monospace; font-size: 12px; }
         .no-print th, .no-print td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #2a364a; }
-        .no-print .actions { display: flex; gap: 10px; align-items: center; margin-bottom: 6px; }
+        .no-print .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 6px; }
         .no-print button, .no-print a {
             display: inline-block; padding: 6px 12px; border-radius: 6px; border: 1px solid #3c4d69;
             background: #3b82f6; color: #fff; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
         }
-        .no-print a { background: #1b2432; }
+        .no-print a.secondary { background: #1b2432; }
         .sheet {
             width: 210mm;
             height: 297mm;
@@ -41,74 +42,89 @@
             box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
         }
         .a7-card {
+            position: relative;
             width: 105mm;
             height: 74.25mm;
-            padding: 2.5mm;
-            border: 0.2mm dashed #bbb;
+            padding: 7.125mm 7mm;
+            border: 0.2mm dashed #cbd5e1;
             display: grid;
-            grid-template-columns: 51mm 46mm;
-            gap: 2.5mm;
-            align-content: space-between;
+            grid-template-columns: 38mm 45mm;
+            gap: 8mm;
             overflow: hidden;
         }
         .left-col {
             display: flex;
             flex-direction: column;
-            justify-content: space-between;
-            height: 69mm;
+            gap: 8mm;
         }
-        .row-tiny, .row-med {
+        .row-case {
             display: flex;
-            gap: 2mm;
-            justify-content: space-between;
+            gap: 8mm;
         }
         .sticker {
-            border: 0.2mm solid #d8dee6;
-            border-radius: 1.5mm;
-            padding: 1.2mm;
+            border: 0.2mm dashed #f43f5e;
             display: flex;
             flex-direction: column;
             align-items: center;
-            justify-content: center;
             text-align: center;
             background: #fff;
+            overflow: hidden;
         }
-        /* Tiny sticker fits a USB-A-width (~14mm) x ~28mm GPrint case */
-        .sticker-tiny { width: 15mm; height: 28mm; padding: 1mm; }
-        .sticker-tiny .qr-small { width: 12mm; height: 12mm; display: block; }
-        .sticker-tiny .url {
-            margin-top: 1mm;
-            font-family: ui-monospace, monospace;
-            font-size: 4.3pt;
-            line-height: 1.15;
-            word-break: break-all;
-            color: #111;
+        .sticker-case {
+            width: 15mm;
+            height: 28mm;
+            border-radius: 1.5mm;
+            padding: 1.2mm 0.5mm 1mm;
+            justify-content: space-between;
         }
-        .sticker-med { width: 24.5mm; height: 37mm; }
-        .sticker-med .qr-med { width: 20mm; height: 20mm; display: block; }
-        .sticker-med .url {
-            margin-top: 1.2mm;
-            font-family: ui-monospace, monospace;
-            font-size: 5.5pt;
-            line-height: 1.15;
-            word-break: break-all;
-            color: #111;
-        }
-        .sticker-large { width: 46mm; height: 69mm; padding: 2.5mm; justify-content: space-between; }
-        .sticker-large .brand { font-size: 8pt; font-weight: 700; letter-spacing: 0.04em; }
-        .sticker-large .qr-large { width: 38mm; height: 38mm; display: block; }
-        .sticker-large .url {
-            font-family: ui-monospace, monospace;
-            font-size: 7pt;
+        .sticker-case .goat { width: 4.2mm; height: 4.2mm; display: block; }
+        .sticker-case .qr-case { width: 14.5mm; height: 14.5mm; display: block; }
+        .sticker-case .url-lines {
+            font-size: 4.4pt;
             line-height: 1.2;
-            word-break: break-all;
-            color: #111;
+            color: #000;
         }
-        .sticker-large .hint { font-size: 6pt; color: #555; }
+        .sticker-case .url-code {
+            font-size: 6.5pt;
+            line-height: 1.25;
+            color: #000;
+        }
+        .sticker-med {
+            width: 38mm;
+            height: 24mm;
+            border-radius: 2mm;
+            padding: 1.5mm 1.2mm;
+            flex-direction: row;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .sticker-med .qr-med { width: 21.1mm; height: 21.1mm; display: block; flex-shrink: 0; }
+        .sticker-med .med-meta {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1.2mm;
+        }
+        .sticker-med .goat { width: 8.5mm; height: 8.5mm; display: block; }
+        .sticker-med .url-lines { font-size: 5pt; line-height: 1.25; color: #000; }
+        .sticker-med .url-code { font-size: 7.5pt; line-height: 1.25; color: #000; }
+        .sticker-large {
+            width: 45mm;
+            height: 60mm;
+            border-radius: 2.5mm;
+            padding: 3.2mm 1.5mm 3mm;
+            justify-content: space-between;
+        }
+        .sticker-large .goat { width: 10.5mm; height: 10.5mm; display: block; }
+        .sticker-large .qr-large { width: 35mm; height: 35mm; display: block; }
+        .sticker-large .url-full { font-size: 6.8pt; line-height: 1.2; color: #000; }
+        .sticker-large .url-code { font-size: 9pt; line-height: 1.2; color: #000; }
         @media print {
             body { background: #fff; }
             .no-print { display: none; }
             .sheet { margin: 0; box-shadow: none; }
+            .a7-card, .sticker { border-color: transparent; }
         }
     </style>
 </head>
@@ -116,8 +132,10 @@
     <div class="no-print">
         <h1>GPrint A4 Sticker Sheet (8 × A7 packs)</h1>
         <div class="actions">
-            <button type="button" onclick="window.print()">Print A4 (100% scale, no margins)</button>
-            <a href="{{ url_for('account.home') }}">Back to account</a>
+            <a href="{{ url_for('units.sticker_sheet_pdf', codes=codes_param or None) }}">Download A4 PDF</a>
+            <a href="{{ url_for('units.sticker_cut_svg', codes=codes_param or None) }}">Download Silhouette Cut SVG</a>
+            <button type="button" onclick="window.print()">Print HTML</button>
+            <a class="secondary" href="{{ url_for('account.home') }}">Back to account</a>
         </div>
         {% if provisioned %}
         <p>Save these one-time unit secrets now for flashing your prototypes — they are not shown again:</p>
@@ -136,28 +154,38 @@
         {% for card in cards %}
         <section class="a7-card" data-unit-code="{{ card.code }}">
             <div class="left-col">
-                <div class="row-tiny">
+                <div class="row-case">
                     {% for _ in range(2) %}
-                    <div class="sticker sticker-tiny">
-                        {{ card.svg_small | safe }}
-                        <div class="url">{{ card.display_url }}</div>
+                    <div class="sticker sticker-case">
+                        <img class="goat" src="{{ url_for('static', filename='goat.svg') }}" alt="">
+                        {{ card.svg_case | safe }}
+                        <div class="url-lines">
+                            <div>{{ card.url_scheme }}</div>
+                            <div>{{ card.url_host_path }}</div>
+                            <div class="url-code">{{ card.code }}</div>
+                        </div>
                     </div>
                     {% endfor %}
                 </div>
-                <div class="row-med">
-                    {% for _ in range(2) %}
-                    <div class="sticker sticker-med">
-                        {{ card.svg_med | safe }}
-                        <div class="url">{{ card.display_url }}</div>
+                <div class="sticker sticker-med">
+                    {{ card.svg_med | safe }}
+                    <div class="med-meta">
+                        <img class="goat" src="{{ url_for('static', filename='goat.svg') }}" alt="">
+                        <div class="url-lines">
+                            <div>{{ card.url_scheme }}</div>
+                            <div>{{ card.url_host_path }}</div>
+                            <div class="url-code">{{ card.code }}</div>
+                        </div>
                     </div>
-                    {% endfor %}
                 </div>
             </div>
             <div class="sticker sticker-large">
-                <div class="brand">GOAT.COOP · GSLICER</div>
+                <img class="goat" src="{{ url_for('static', filename='goat.svg') }}" alt="">
                 {{ card.svg_large | safe }}
-                <div class="url">{{ card.display_url }}</div>
-                <div class="hint">Scan to connect &amp; print</div>
+                <div>
+                    <div class="url-full">{{ card.display_url }}</div>
+                    <div class="url-code">{{ card.code }}</div>
+                </div>
             </div>
         </section>
         {% endfor %}

@@ -14,9 +14,9 @@ import secrets
 #: Prefix on every bearer token so secret scanners and humans can spot them.
 TOKEN_PREFIX = "gyard_"
 
-#: Base32 Crockford-like alphabet excluding 0, 1, L, O (32 characters, 5 bits each).
-INVITE_ALPHABET = "23456789ABCDEFGHIJKMNPQRSTUVWXYZ"
-INVITE_CODE_LEN = 16
+#: RFC 4648 section 5 base64url alphabet (64 characters, 6 bits each, case-sensitive).
+INVITE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+INVITE_CODE_LEN = 6
 _INVITE_SET = frozenset(INVITE_ALPHABET)
 
 _USER_CODE_RE = re.compile(r"(?:GOAT)?[\s-]*(\d{4})")
@@ -76,26 +76,30 @@ def sha256_hex(data: str) -> str:
 
 
 def new_invite_code() -> str:
-    """Generate a 16-character unit/invite code (80 bits of entropy).
+    """Generate a 6-character base64url unit/invite code (36 bits of entropy).
 
     >>> c = new_invite_code()
     >>> len(c), all(ch in INVITE_ALPHABET for ch in c)
-    (16, True)
+    (6, True)
     """
     return "".join(secrets.choice(INVITE_ALPHABET) for _ in range(INVITE_CODE_LEN))
 
 
 def normalize_invite_code(text: str) -> str | None:
-    """Normalize a case-insensitive 16-character unit/invite code.
+    """Validate a case-sensitive 6-character base64url unit/invite code.
 
-    >>> normalize_invite_code(" inyd-vw7k-pmrg-a46z ")
-    'INYDVW7KPMRGA46Z'
-    >>> normalize_invite_code("00001111LLLLOOOO") is None
-    True
+    >>> normalize_invite_code(" ApZ3E0 ")
+    'ApZ3E0'
+    >>> normalize_invite_code("a_9-Z0")
+    'a_9-Z0'
+    >>> normalize_invite_code("apz3e0") == "ApZ3E0"
+    False
     >>> normalize_invite_code("SHORT") is None
     True
+    >>> normalize_invite_code("ApZ 3E0") is None
+    True
     """
-    cleaned = text.strip().replace("-", "").replace(" ", "").upper()
+    cleaned = text.strip()
     if len(cleaned) != INVITE_CODE_LEN or not all(ch in _INVITE_SET for ch in cleaned):
         return None
     return cleaned

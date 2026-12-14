@@ -23,6 +23,8 @@
             <button class="btn btn-primary" type="submit">Provision 8-unit A4 sheet</button>
         </form>
         <a class="btn btn-secondary" href="{{ url_for('units.sticker_sheet') }}">Print unit stickers</a>
+        <a class="btn btn-secondary" href="{{ url_for('units.sticker_sheet_pdf') }}">PDF</a>
+        <a class="btn btn-secondary" href="{{ url_for('units.sticker_cut_svg') }}">Cut SVG</a>
     </p>
     {% if units %}
     <table class="tokens">
